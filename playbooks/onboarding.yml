@@ -1,0 +1,107 @@
+---
+- name: Provision customer portal resources
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    fortiportal_report_names:
+      - VPN Report
+      - Bandwidth and Applications Report
+      - Threat Report
+      - Social Media Usage Report
+      - Secure SD-WAN Assessment Report
+  tasks:
+    - name: Check required customer and device identifiers
+      ansible.builtin.assert:
+        that:
+          - customerid | length > 0
+          - device_name | length > 0
+          - site_name | length > 0
+
+    - name: Request backend inventory synchronization
+      netauto.fortiportal.device_refresh:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        fortimanager_id: "{{ fortimanager_id }}"
+        fortianalyzer_id: "{{ fortianalyzer_id }}"
+      register: refresh_result
+      until: refresh_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Ensure the customer organization exists
+      netauto.fortiportal.organization:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        customer_name: "{{ customerid }}"
+        fortimanager_id: "{{ fortimanager_id }}"
+        state: present
+      register: org_result
+      until: org_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Link the management domain to the customer organization
+      netauto.fortiportal.organization_adom:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        adom_name: "{{ customerid }}"
+        org_id: "{{ org_result.org_id }}"
+      register: adom_result
+      until: adom_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Ensure the target site exists
+      netauto.fortiportal.site:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        org_id: "{{ org_result.org_id }}"
+        site_name: "{{ site_name }}"
+        state: present
+      register: site_result
+      until: site_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Attach matching firewall vdoms to the target site
+      netauto.fortiportal.site_device:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        org_id: "{{ org_result.org_id }}"
+        site_id: "{{ site_result.site_id }}"
+        device_name: "{{ device_name }}"
+        poll_retries: 1
+      register: device_result
+      until: device_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Configure the organization report selection
+      netauto.fortiportal.organization_report:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        org_id: "{{ org_result.org_id }}"
+        report_names: "{{ fortiportal_report_names }}"
+      register: report_result
+      until: report_result is succeeded
+      retries: 12
+      delay: 10

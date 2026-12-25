@@ -1,0 +1,10 @@
+---
+fortiportal_host: portal.example.com
+fortiportal_username: automation
+fortiportal_password: "{{ vault_fortiportal_password }}"
+fortiportal_validate_certs: true
+customerid: customer-001
+device_name: customer-fw-001
+site_name: customer-fw-001,Zurich
+fortimanager_id: null  # Required: FortiManager ID in FortiPortal.
+fortianalyzer_id: null  # Required: FortiAnalyzer ID in FortiPortal.

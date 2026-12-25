@@ -1,0 +1,11 @@
+---
+requires_ansible: '>=2.21.0,<2.22.0'
+action_groups:
+  fortiportal:
+    - license_usage_info
+    - organization_adom
+    - site_device
+    - organization
+    - device_refresh
+    - organization_report
+    - site

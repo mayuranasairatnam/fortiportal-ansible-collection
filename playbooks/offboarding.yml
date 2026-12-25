@@ -1,0 +1,81 @@
+---
+- name: Decommission unused customer portal resources
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Request current backend inventory before cleanup
+      netauto.fortiportal.device_refresh:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        fortimanager_id: "{{ fortimanager_id }}"
+        fortianalyzer_id: "{{ fortianalyzer_id }}"
+      register: refresh_result
+      until: refresh_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Resolve the customer organization for cleanup
+      netauto.fortiportal.organization:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        customer_name: "{{ customerid }}"
+        state: lookup
+      register: org_lookup
+      failed_when:
+        - org_lookup.failed | default(false)
+        - "'not found' not in (org_lookup.msg | default('') | lower)"
+      until: org_lookup is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Explain why organization cleanup is skipped
+      ansible.builtin.debug:
+        msg: >-
+          FortiPortal organization "{{ customerid }}" was not found.
+          Continuing offboarding because no FortiPortal cleanup is required.
+      when: org_lookup.org_id | default(none) is none
+
+    - name: Delete customer sites without assigned vdoms
+      netauto.fortiportal.site:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        org_id: "{{ org_lookup.org_id | int }}"
+        state: absent
+      register: site_result
+      when: org_lookup.org_id | default(none) is not none
+      until: site_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Delete the customer organization if unused
+      netauto.fortiportal.organization:
+        fortiportal_host: "{{ fortiportal_host }}"
+        fortiportal_username: "{{ fortiportal_username }}"
+        fortiportal_password: "{{ fortiportal_password }}"
+        validate_certs: "{{ fortiportal_validate_certs | default(true) }}"
+        timeout: "{{ fortiportal_timeout | default(30) }}"
+        org_ids:
+          - "{{ org_lookup.org_id | int }}"
+        state: absent
+      register: org_delete_result
+      when: org_lookup.org_id | default(none) is not none
+      until: org_delete_result is succeeded
+      retries: 12
+      delay: 10
+
+    - name: Verify that no populated organization was retained
+      ansible.builtin.assert:
+        that:
+          - org_delete_result.skipped_org_ids_not_empty | length == 0
+        fail_msg: Detach or decommission remaining devices before offboarding.
+      when: org_lookup.org_id | default(none) is not none

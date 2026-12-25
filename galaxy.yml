@@ -1,0 +1,26 @@
+---
+namespace: netauto
+name: fortiportal
+version: 1.0.0
+readme: README.md
+authors:
+  - Mayuran Asairatnam
+description: automate fortiportal tasks using ansible
+license:
+  - GPL-2.0-or-later
+tags:
+  - networking
+  - fortinet
+  - fortiportal
+  - security
+dependencies: {}
+build_ignore:
+  - .git
+  - .github
+  - .venv
+  - .ansible
+  - dist
+  - tools
+  - .pytest_cache
+  - '**/__pycache__'
+  - '*.tar.gz'
